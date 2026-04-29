@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOEIC Vocab Game</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #ebebea;
+    --text: #1a1a18;
+    --text2: #6b6b68;
+    --text3: #9e9e9a;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --green: #3B6D11;
+    --green-light: #EAF3DE;
+    --green-mid: #1D9E75;
+    --red: #A32D2D;
+    --red-light: #FCEBEB;
+    --red-mid: #E24B4A;
+    --amber: #BA7517;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --tension: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem 4rem;
+    transition: background 0.5s ease;
+  }
+
+  #app { width: 100%; max-width: 560px; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── START ── */
+  #start-screen { padding: 3rem 0 2rem; text-align: center; }
+  #start-screen h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.5px; margin-bottom: 6px; }
+  #start-screen .tagline { font-size: 14px; color: var(--text2); margin-bottom: 2.5rem; }
+
+  .nick-wrap { margin-bottom: 1.75rem; text-align: left; }
+  .nick-wrap label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; letter-spacing: 0.03em; text-transform: uppercase; }
+  #nickname {
+    width: 100%; padding: 11px 14px; font-size: 15px;
+    border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    background: var(--bg); color: var(--text); outline: none;
+    transition: border-color 0.15s;
+  }
+  #nickname:focus { border-color: var(--blue); }
+  #nickname.error { border-color: var(--red); }
+  #nick-error { font-size: 12px; color: var(--red); margin-top: 5px; display: none; }
+
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .mode-card {
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    text-align: left;
+  }
+  .mode-card:hover { background: var(--bg2); border-color: rgba(0,0,0,0.35); }
+  .mode-card:active { transform: scale(0.98); }
+  .mode-icon { font-size: 22px; margin-bottom: 10px; }
+  .mode-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .mode-desc { font-size: 12px; color: var(--text2); line-height: 1.55; }
+  .mode-badge {
+    display: inline-block; font-size: 11px; padding: 3px 9px;
+    border-radius: 20px; margin-top: 10px; font-weight: 500;
+  }
+  .badge-practice { background: #EAF3DE; color: #27500A; }
+  .badge-survival { background: #FCEBEB; color: #791F1F; }
+  .badge-endless { background: #EDE6FB; color: #3D1A8C; }
+
+  /* ── GAME NAV ── */
+  #top-nav {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 1rem;
+  }
+  #nav-left { display: flex; gap: 8px; }
+  .nav-btn {
+    padding: 5px 12px; font-size: 12px; color: var(--text2);
+    background: var(--bg); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); cursor: pointer; transition: background 0.12s;
+  }
+  .nav-btn:hover { background: var(--bg2); }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; }
+
+  #hud-right { display: flex; align-items: center; gap: 12px; }
+  #lives-row { display: flex; gap: 5px; }
+  .life {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--red-mid); transition: background 0.3s;
+  }
+  .life.lost { background: var(--border); }
+
+  /* ── TIMER ── */
+  #timer-wrap { display: none; align-items: center; gap: 8px; }
+  #timer-bar-outer {
+    width: 100px; height: 6px;
+    background: var(--border); border-radius: 3px; overflow: hidden;
+  }
+  #timer-bar { height: 6px; border-radius: 3px; transition: width 0.1s linear, background 0.3s; }
+  #timer-num {
+    font-size: 14px; font-weight: 600; min-width: 28px;
+    text-align: right; font-variant-numeric: tabular-nums;
+    transition: color 0.3s;
+  }
+  #streak-badge {
+    font-size: 12px; font-weight: 500; color: var(--amber);
+    min-width: 60px; text-align: right;
+  }
+
+  /* ── PROGRESS ── */
+  #progress-wrap {
+    height: 3px; background: var(--border);
+    border-radius: 2px; margin-bottom: 1.5rem; overflow: hidden;
+  }
+  #progress-fill { height: 3px; background: var(--blue); border-radius: 2px; transition: width 0.4s; }
+
+  /* ── QUESTION CARD ── */
+  #q-card {
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+    transition: border-color 0.4s, box-shadow 0.4s;
+  }
+  #q-num { font-size: 11px; color: var(--text3); margin-bottom: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+  #q-sentence { font-size: 17px; line-height: 1.85; }
+  .blank {
+    display: inline-block; min-width: 110px;
+    border-bottom: 2.5px solid var(--blue);
+    color: var(--blue); font-weight: 600;
+    text-align: center; padding: 0 6px;
+    transition: border-color 0.3s, color 0.3s;
+  }
+
+  /* ── OPTIONS ── */
+  #opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  .opt {
+    padding: 13px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-md);
+    font-size: 14px; color: var(--text);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    text-align: center; line-height: 1.4;
+  }
+  .opt:hover:not(:disabled) { background: var(--bg2); border-color: rgba(0,0,0,0.35); }
+  .opt:active:not(:disabled) { transform: scale(0.96); }
+  .opt.correct { background: var(--green-light); border-color: var(--green); color: #27500A; }
+  .opt.wrong { background: var(--red-light); border-color: var(--red); color: #501313; }
+  .opt:disabled { cursor: default; }
+
+  /* ── FEEDBACK ── */
+  #penalty-flash {
+    font-size: 13px; font-weight: 600; color: var(--red);
+    min-height: 20px; opacity: 0; transition: opacity 0.15s;
+    margin-bottom: 4px; text-align: center;
+  }
+  #feedback-box {
+    min-height: 48px; font-size: 13px; line-height: 1.65;
+    color: var(--text2); padding: 0 2px; margin-bottom: 1rem;
+  }
+  #feedback-box.correct { color: var(--green); }
+  #feedback-box.wrong { color: var(--red); }
+
+  #next-btn {
+    width: 100%; padding: 13px;
+    background: var(--bg); border: 1px solid var(--border2);
+    border-radius: var(--radius-md); font-size: 14px;
+    color: var(--text); cursor: pointer;
+    transition: background 0.12s; display: none;
+  }
+  #next-btn:hover { background: var(--bg2); }
+
+  /* ── END SCREEN ── */
+  #end-screen { text-align: center; padding: 2.5rem 0; }
+  #end-screen h2 { font-size: 24px; font-weight: 600; margin-bottom: 6px; }
+  #end-sub { font-size: 14px; color: var(--text2); margin-bottom: 1.5rem; }
+  #score-display { font-size: 56px; font-weight: 700; color: var(--blue); margin: 1rem 0 4px; letter-spacing: -2px; }
+  #score-label { font-size: 13px; color: var(--text2); margin-bottom: 1.25rem; }
+
+  #mistake-list {
+    text-align: left; background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: none;
+  }
+  #mistake-list h3 { font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .mistake-item { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); line-height: 1.5; }
+  .mistake-item:last-child { border-bottom: none; }
+  .mistake-word { font-weight: 600; color: var(--red); }
+
+  #end-msg { font-size: 14px; color: var(--text2); margin-bottom: 1.75rem; }
+  .end-btns { display: flex; gap: 10px; justify-content: center; }
+  .end-btn {
+    padding: 12px 28px; background: var(--bg);
+    border: 1px solid var(--border2); border-radius: var(--radius-md);
+    font-size: 14px; cursor: pointer; transition: background 0.12s;
+  }
+  .end-btn:hover { background: var(--bg2); }
+  .end-btn.primary { border-color: var(--blue); color: var(--blue); font-weight: 500; }
+
+  /* ── SURVIVAL TENSION EFFECTS ── */
+  body.tension-low { background: #fff; }
+  body.tension-mid { background: #fff8f0; }
+  body.tension-high { background: #fff0f0; }
+  body.tension-critical { background: #ffe0e0; }
+  body.tension-extreme { background: #ffcccc; animation: pulse-bg 0.35s ease-in-out infinite alternate; }
+
+  @keyframes pulse-bg {
+    from { background: inherit; }
+    to { filter: brightness(0.96); }
+  }
+
+  body.tension-critical #q-card,
+  body.tension-extreme #q-card {
+    border-color: rgba(220, 50, 50, 0.35);
+    box-shadow: 0 0 0 3px rgba(220, 50, 50, 0.08);
+  }
+
+  body.tension-critical .blank,
+  body.tension-extreme .blank {
+    border-color: var(--red-mid);
+    color: var(--red);
+  }
+
+  @keyframes shake {
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-5px)}
+    40%{transform:translateX(5px)}
+    60%{transform:translateX(-4px)}
+    80%{transform:translateX(4px)}
+  }
+  .shake { animation: shake 0.35s ease; }
+
+  @keyframes heart-gain {
+    0%{transform:scale(1)}50%{transform:scale(1.5)}100%{transform:scale(1)}
+  }
+  .heart-pop { animation: heart-gain 0.3s ease; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- START -->
+  <div id="start-screen" class="screen active">
+    <h1>TOEIC Vocab</h1>
+    <p class="tagline">Fill in the blanks. Learn or survive.</p>
+    <div class="nick-wrap">
+      <label>Nickname</label>
+      <input id="nickname" type="text" placeholder="e.g. RiffKing" maxlength="20" />
+      <div id="nick-error">Please enter a nickname to start.</div>
+    </div>
+    <div class="mode-grid">
+      <div class="mode-card" onclick="startGame('practice')">
+        <div class="mode-icon">📖</div>
+        <div class="mode-title">Practice</div>
+        <div class="mode-desc">3 lives. Explanations after each answer. Go at your own pace.</div>
+        <span class="mode-badge badge-practice">Study mode</span>
+      </div>
+      <div class="mode-card" onclick="startGame('survival')">
+        <div class="mode-icon">⏱</div>
+        <div class="mode-title">Survival</div>
+        <div class="mode-desc">60 seconds. Wrong answer = −5s. Score as high as you can.</div>
+        <span class="mode-badge badge-survival">Game mode</span>
+      </div>
+      <div class="mode-card" onclick="startGame('endless')">
+        <div class="mode-icon">♾️</div>
+        <div class="mode-title">Endless</div>
+        <div class="mode-desc">Starts at 30s. +3s correct, −5s wrong. Survive as long as possible.</div>
+        <span class="mode-badge badge-endless">Infinite mode</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="game-screen" class="screen">
+    <div id="top-nav">
+      <div id="nav-left">
+        <button class="nav-btn" onclick="confirmHome()">Home</button>
+        <button class="nav-btn" id="back-btn" onclick="goBack()" style="display:none" disabled>Back</button>
+      </div>
+      <div id="hud-right">
+        <span id="streak-badge"></span>
+        <div id="timer-wrap">
+          <div id="timer-bar-outer"><div id="timer-bar"></div></div>
+          <span id="timer-num">60</span>
+        </div>
+        <div id="lives-row"></div>
+      </div>
+    </div>
+
+    <div id="progress-wrap"><div id="progress-fill" style="width:0%"></div></div>
+
+    <div id="q-card">
+      <div id="q-num"></div>
+      <div id="q-sentence"></div>
+    </div>
+
+    <div id="opts"></div>
+    <div id="penalty-flash"></div>
+    <div id="feedback-box"></div>
+    <button id="next-btn">Next question</button>
+  </div>
+
+  <!-- END -->
+  <div id="end-screen" class="screen">
+    <h2 id="end-title"></h2>
+    <p id="end-sub"></p>
+    <div id="score-display"></div>
+    <div id="score-label"></div>
+    <div id="score-streak" style="font-size:15px;color:var(--amber);margin-bottom:1rem;font-weight:500;"></div>
+    <div id="mistake-list">
+      <h3>Words to review</h3>
+      <div id="mistakes-inner"></div>
+    </div>
+    <p id="end-msg"></p>
+    <div class="end-btns">
+      <button class="end-btn" onclick="goHome()">Home</button>
+      <button class="end-btn primary" onclick="playAgain()">Play again</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const ALL_QUESTIONS = [
+  {s:"The company decided to ___ its expansion plans due to rising costs.",a:"postpone",o:["postpone","celebrate","distribute","monitor"],e:"'Postpone' means to delay something to a later time."},
+  {s:"Employees are required to ___ their timesheets by Friday each week.",a:"submit",o:["submit","revise","ignore","borrow"],e:"'Submit' means to hand in or present something formally."},
+  {s:"The manager asked her team to ___ the project proposal before the meeting.",a:"review",o:["review","purchase","decline","transfer"],e:"'Review' means to examine or assess something carefully."},
+  {s:"All staff must ___ with the new safety regulations starting next month.",a:"comply",o:["comply","compete","confuse","collide"],e:"'Comply with' means to follow rules or instructions."},
+  {s:"The new software will ___ the way we process customer orders.",a:"streamline",o:["streamline","duplicate","neglect","interrupt"],e:"'Streamline' means to make a process more efficient."},
+  {s:"The sales team exceeded its ___ for the third quarter in a row.",a:"quota",o:["quota","leisure","hazard","surplus"],e:"'Quota' is a fixed target or limit, often for sales."},
+  {s:"Please ___ your travel expenses within 30 days of your trip.",a:"reimburse",o:["reimburse","evaluate","suspend","negotiate"],e:"'Reimburse' means to repay someone for money spent."},
+  {s:"The board of directors will ___ the merger proposal at tomorrow's meeting.",a:"evaluate",o:["evaluate","relocate","preserve","withhold"],e:"'Evaluate' means to assess or judge the value of something."},
+  {s:"The factory needs to ___ its production schedule to meet increased demand.",a:"adjust",o:["adjust","dissolve","abandon","classify"],e:"'Adjust' means to make small changes to improve a result."},
+  {s:"The company signed a ___ agreement with a European distributor last week.",a:"lucrative",o:["lucrative","fragile","ambiguous","mandatory"],e:"'Lucrative' means producing a great deal of profit."},
+  {s:"The HR department will ___ new employees during their first week.",a:"orient",o:["orient","dismiss","promote","transfer"],e:"'Orient' means to familiarize someone with a new situation."},
+  {s:"We need to ___ our resources carefully to finish the project on time.",a:"allocate",o:["allocate","withdraw","ignore","generate"],e:"'Allocate' means to distribute resources for a specific purpose."},
+  {s:"The director asked staff to ___ unnecessary spending this quarter.",a:"minimize",o:["minimize","maximize","publicize","formalize"],e:"'Minimize' means to reduce something to the smallest possible amount."},
+  {s:"The new policy will ___ all employees regardless of their department.",a:"affect",o:["affect","reflect","detect","collect"],e:"'Affect' means to have an impact or influence on something."},
+  {s:"The marketing team will ___ the new product at the annual trade fair.",a:"launch",o:["launch","cancel","store","hide"],e:"'Launch' means to introduce a new product to the market."},
+  {s:"Please ___ all changes to the document before submitting it.",a:"proofread",o:["proofread","translate","print","delete"],e:"'Proofread' means to read and correct errors in a document."},
+  {s:"The company plans to ___ its operations to three new cities next year.",a:"expand",o:["expand","reduce","freeze","merge"],e:"'Expand' means to increase in size or scope."},
+  {s:"The client requested that we ___ the delivery date by one week.",a:"advance",o:["advance","extend","cancel","double"],e:"'Advance' here means to move something to an earlier date."},
+  {s:"Staff are encouraged to ___ any concerns directly to their line manager.",a:"raise",o:["raise","lower","avoid","copy"],e:"'Raise a concern' means to bring an issue to someone's attention."},
+  {s:"The two firms agreed to ___ on the research and development project.",a:"collaborate",o:["collaborate","compete","separate","negotiate"],e:"'Collaborate' means to work jointly with others."},
+  {s:"The annual report must be ___ to shareholders by the end of March.",a:"distributed",o:["distributed","collected","designed","delayed"],e:"'Distributed' means sent out or shared with a group of people."},
+  {s:"The company offered a ___ package to employees who agreed to relocate.",a:"compensation",o:["compensation","subscription","renovation","circulation"],e:"'Compensation' means payment given in return for work or loss."},
+  {s:"The new regulation will ___ companies to disclose their carbon emissions.",a:"require",o:["require","allow","prevent","suggest"],e:"'Require' means to make something necessary or obligatory."},
+  {s:"The team managed to ___ the deadline despite several unexpected setbacks.",a:"meet",o:["meet","miss","extend","ignore"],e:"'Meet a deadline' means to finish something by the required time."},
+  {s:"The office will be temporarily ___ during the renovation period.",a:"closed",o:["closed","opened","expanded","relocated"],e:"'Closed' here means not available or in operation for a period."},
+];
+
+const BACKEND_URL = "https://script.google.com/macros/s/AKfycbwJmLHk9dFyhSya15c9H_qiBUQ46x6d4P8Jx8QN49Y7R2x00ZX2odOjonWlbPmljCYM/exec";
+
+let mode, nickname, questions, current, lives, score, streak, highestStreak, answered;
+let timerInterval, timeLeft, sessionLog, answerHistory;
+let audioCtx = null;
+
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function beep(freq, type, duration, vol, delay=0) {
+  try {
+    const ctx = getAudio();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, ctx.currentTime + delay);
+    g.gain.linearRampToValueAtTime(vol, ctx.currentTime + delay + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+    o.start(ctx.currentTime + delay);
+    o.stop(ctx.currentTime + delay + duration + 0.05);
+  } catch(e) {}
+}
+
+function soundCorrect() {
+  beep(523, 'sine', 0.12, 0.18);
+  beep(659, 'sine', 0.18, 0.18, 0.1);
+  beep(784, 'sine', 0.25, 0.18, 0.2);
+}
+
+function soundWrong() {
+  beep(200, 'sawtooth', 0.12, 0.2);
+  beep(150, 'sawtooth', 0.2, 0.2, 0.1);
+}
+
+function soundTick() {
+  beep(1000, 'square', 0.04, 0.06);
+}
+
+function soundPanic() {
+  beep(880, 'square', 0.08, 0.12);
+  beep(660, 'square', 0.08, 0.12, 0.09);
+}
+
+function soundGameOver() {
+  beep(300, 'sawtooth', 0.15, 0.25);
+  beep(220, 'sawtooth', 0.2, 0.25, 0.15);
+  beep(150, 'sawtooth', 0.4, 0.25, 0.3);
+}
+
+function soundHeartGain() {
+  beep(523, 'sine', 0.1, 0.2);
+  beep(784, 'sine', 0.1, 0.2, 0.08);
+  beep(1047,'sine', 0.2, 0.2, 0.16);
+}
+
+let lastTickTime = 0;
+let tickInterval = 1000;
+
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function setTension(level) {
+  document.body.className = 'tension-' + level;
+}
+
+function startGame(m) {
+  const rawNick = document.getElementById('nickname').value.trim();
+  if (!rawNick) {
+    const inp = document.getElementById('nickname');
+    const err = document.getElementById('nick-error');
+    inp.classList.add('error'); err.style.display = 'block';
+    inp.focus();
+    inp.addEventListener('input', () => { inp.classList.remove('error'); err.style.display = 'none'; }, { once: true });
+    return;
+  }
+  nickname = rawNick;
+  mode = m;
+  questions = m === 'practice' ? [...ALL_QUESTIONS] : shuffle(ALL_QUESTIONS);
+  current = 0; lives = 3; score = 0; streak = 0; highestStreak = 0; answered = false;
+  sessionLog = []; answerHistory = [];
+  setTension('low');
+
+  const isTimed = m === 'survival' || m === 'endless';
+  document.getElementById('timer-wrap').style.display = isTimed ? 'flex' : 'none';
+  document.getElementById('lives-row').style.display = m === 'practice' ? 'flex' : 'none';
+  document.getElementById('back-btn').style.display = m === 'practice' ? 'inline-block' : 'none';
+  show('game-screen');
+  if (isTimed) startTimer();
+  loadQ();
+}
+
+function startTimer() {
+  timeLeft = mode === 'endless' ? 30 : 60;
+  lastTickTime = Date.now(); tickInterval = 1000;
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    timeLeft = Math.max(0, timeLeft - 0.1);
+    updateTimerUI();
+    updateTension();
+    const now = Date.now();
+    if (now - lastTickTime >= tickInterval) {
+      lastTickTime = now;
+      if (timeLeft <= 20) {
+        if (timeLeft <= 10) { soundPanic(); tickInterval = 400; }
+        else { soundTick(); tickInterval = 700; }
+      }
+    }
+    if (timeLeft <= 0) { clearInterval(timerInterval); endGame('timeout'); }
+  }, 100);
+}
+
+function updateTension() {
+  if (timeLeft > 15) setTension('low');
+  else if (timeLeft > 10) setTension('mid');
+  else if (timeLeft > 5) setTension('high');
+  else if (timeLeft > 3) setTension('critical');
+  else setTension('extreme');
+
+  const num = document.getElementById('timer-num');
+  if (timeLeft <= 10) num.style.color = '#A32D2D';
+  else if (timeLeft <= 20) num.style.color = '#BA7517';
+  else num.style.color = '#1a1a18';
+}
+
+function updateTimerUI() {
+  const maxTime = mode === 'endless' ? Math.max(30, timeLeft) : 60;
+  const pct = Math.min(100, timeLeft / maxTime * 100);
+  const bar = document.getElementById('timer-bar');
+  bar.style.width = pct + '%';
+  if (timeLeft > 20) bar.style.background = '#1D9E75';
+  else if (timeLeft > 10) bar.style.background = '#BA7517';
+  else bar.style.background = '#E24B4A';
+  document.getElementById('timer-num').textContent = Math.ceil(timeLeft);
+}
+
+function renderLives() {
+  const r = document.getElementById('lives-row');
+  r.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const d = document.createElement('div');
+    d.className = 'life' + (i >= lives ? ' lost' : '');
+    r.appendChild(d);
+  }
+}
+
+function loadQ() {
+  if (mode === 'practice' && current >= questions.length) { endGame('complete'); return; }
+  answered = false;
+  const q = questions[current % questions.length];
+
+  if (mode === 'practice') {
+    document.getElementById('q-num').textContent = `Question ${current + 1} of ${questions.length}`;
+    document.getElementById('progress-fill').style.width = (current / questions.length * 100) + '%';
+    document.getElementById('back-btn').disabled = current === 0;
+  } else {
+    document.getElementById('q-num').textContent = `Score: ${score}`;
+    document.getElementById('progress-fill').style.width = '0%';
+  }
+
+  document.getElementById('q-sentence').innerHTML = q.s.replace('___', '<span class="blank">___</span>');
+  document.getElementById('feedback-box').textContent = '';
+  document.getElementById('feedback-box').className = '';
+  document.getElementById('penalty-flash').textContent = '';
+  document.getElementById('penalty-flash').style.opacity = '0';
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('next-btn').textContent = 'Next question';
+  document.getElementById('next-btn').onclick = () => nextQ();
+  document.getElementById('streak-badge').textContent = streak >= 2 ? `🔥 ${streak} streak` : '';
+  renderLives();
+
+  const prev = answerHistory[current];
+  const opts = document.getElementById('opts');
+  opts.innerHTML = '';
+  const optOrder = prev ? prev.optOrder : shuffle(q.o);
+  if (!prev) answerHistory[current] = { optOrder, chosen: null, correct: null };
+
+  optOrder.forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = opt;
+    if (prev && prev.chosen) {
+      b.disabled = true;
+      if (opt === q.a) b.classList.add('correct');
+      if (opt === prev.chosen && prev.chosen !== q.a) b.classList.add('wrong');
+    }
+    b.onclick = () => handleAnswer(opt, q);
+    opts.appendChild(b);
+  });
+
+  if (prev && prev.chosen) {
+    answered = true;
+    const fb = document.getElementById('feedback-box');
+    if (prev.correct) { fb.textContent = `Correct. ${q.e}`; fb.className = 'correct'; }
+    else { fb.textContent = `The answer is "${q.a}". ${q.e}`; fb.className = 'wrong'; }
+    if (current < questions.length - 1) {
+      document.getElementById('next-btn').style.display = 'block';
+    } else {
+      document.getElementById('next-btn').style.display = 'block';
+      document.getElementById('next-btn').textContent = 'See results';
+      document.getElementById('next-btn').onclick = () => endGame('complete');
+    }
+  }
+}
+
+function handleAnswer(chosen, q) {
+  if (answered) return;
+  answered = true;
+  const correct = chosen === q.a;
+  answerHistory[current] = { ...answerHistory[current], chosen, correct };
+  sessionLog.push({ question: q.s, answer: q.a, chosen, correct, word: q.a });
+
+  document.querySelectorAll('.opt').forEach(b => {
+    b.disabled = true;
+    if (b.textContent === q.a) b.classList.add('correct');
+    if (b.textContent === chosen && !correct) b.classList.add('wrong');
+  });
+
+  if (correct) {
+    score++; streak++;
+    if (streak > highestStreak) highestStreak = streak;
+    soundCorrect();
+    const fb = document.getElementById('feedback-box');
+    if (mode === 'practice' && streak % 3 === 0 && streak > 0 && lives < 3) {
+      lives = Math.min(3, lives + 1);
+      renderLives();
+      soundHeartGain();
+      document.querySelectorAll('.life')[lives - 1]?.classList.add('heart-pop');
+      fb.textContent = `Correct! +1 life for ${streak}-question streak. ${q.e}`;
+    } else {
+      fb.textContent = mode === 'practice' ? `Correct. ${q.e}` : '';
+    }
+    fb.className = 'correct';
+    document.getElementById('streak-badge').textContent = streak >= 2 ? `🔥 ${streak} streak` : '';
+
+    if (mode === 'survival' || mode === 'endless') {
+      if (mode === 'endless') {
+        timeLeft += 3;
+        updateTimerUI();
+        const pf = document.getElementById('penalty-flash');
+        pf.style.color = '#3B6D11';
+        pf.textContent = '+3 seconds'; pf.style.opacity = '1';
+        setTimeout(() => { pf.style.opacity = '0'; setTimeout(() => { pf.style.color = 'var(--red)'; }, 300); }, 800);
+      }
+      setTimeout(() => { current++; loadQ(); }, 350);
+    } else {
+      document.getElementById('next-btn').style.display = 'block';
+      if (current === questions.length - 1) {
+        document.getElementById('next-btn').textContent = 'See results';
+        document.getElementById('next-btn').onclick = () => endGame('complete');
+      }
+    }
+  } else {
+    streak = 0;
+    soundWrong();
+    document.getElementById('streak-badge').textContent = '';
+    document.getElementById('q-card').classList.add('shake');
+    setTimeout(() => document.getElementById('q-card').classList.remove('shake'), 400);
+
+    if (mode === 'practice') {
+      lives--; renderLives();
+      const fb = document.getElementById('feedback-box');
+      fb.textContent = `The answer is "${q.a}". ${q.e}`; fb.className = 'wrong';
+      if (lives <= 0) {
+        document.getElementById('next-btn').style.display = 'block';
+        document.getElementById('next-btn').textContent = 'See results';
+        document.getElementById('next-btn').onclick = () => endGame('nolives');
+      } else {
+        document.getElementById('next-btn').style.display = 'block';
+        if (current === questions.length - 1) {
+          document.getElementById('next-btn').textContent = 'See results';
+          document.getElementById('next-btn').onclick = () => endGame('complete');
+        }
+      }
+    } else {
+      timeLeft = Math.max(0, timeLeft - 5);
+      updateTimerUI(); updateTension();
+      const pf = document.getElementById('penalty-flash');
+      pf.style.color = 'var(--red)';
+      pf.textContent = '−5 seconds'; pf.style.opacity = '1';
+      setTimeout(() => { pf.style.opacity = '0'; }, 900);
+      if (timeLeft <= 0) { clearInterval(timerInterval); endGame('timeout'); return; }
+      setTimeout(() => { current++; loadQ(); }, 500);
+    }
+  }
+}
+
+function nextQ() { current++; loadQ(); }
+
+function goBack() {
+  if (mode !== 'practice' || current === 0) return;
+  current--; loadQ();
+}
+
+function confirmHome() {
+  if (confirm('Go back to home? Your progress will be lost.')) goHome();
+}
+
+function goHome() {
+  clearInterval(timerInterval);
+  setTension('low');
+  show('start-screen');
+}
+
+function endGame(reason) {
+  clearInterval(timerInterval);
+  setTension('low');
+  if (reason === 'timeout') soundGameOver();
+
+  const mistakes = sessionLog.filter(l => !l.correct);
+  show('end-screen');
+
+  if (mode === 'practice') {
+    document.getElementById('end-title').textContent = reason === 'nolives' ? 'Out of lives' : 'Practice complete';
+    document.getElementById('end-sub').textContent = `Good work, ${nickname}.`;
+    document.getElementById('score-display').textContent = score + '/' + questions.length;
+    document.getElementById('score-label').textContent = 'correct answers';
+  } else if (mode === 'survival') {
+    document.getElementById('end-title').textContent = "Time's up";
+    document.getElementById('end-sub').textContent = `Nice run, ${nickname}.`;
+    document.getElementById('score-display').textContent = score;
+    document.getElementById('score-label').textContent = 'words survived in 60 seconds';
+  } else {
+    document.getElementById('end-title').textContent = "You died";
+    document.getElementById('end-sub').textContent = `Nice run, ${nickname}.`;
+    document.getElementById('score-display').textContent = score;
+    document.getElementById('score-label').textContent = 'words survived';
+  }
+
+  const streakEl = document.getElementById('score-streak');
+  if (highestStreak >= 2) {
+    streakEl.textContent = `🔥 Highest streak: ${highestStreak}`;
+    streakEl.style.display = 'block';
+  } else {
+    streakEl.style.display = 'none';
+  }
+
+  if (mistakes.length > 0) {
+    document.getElementById('mistake-list').style.display = 'block';
+    document.getElementById('mistakes-inner').innerHTML = mistakes.map(m =>
+      `<div class="mistake-item"><span class="mistake-word">${m.word}</span> — you chose "${m.chosen}"</div>`
+    ).join('');
+  } else {
+    document.getElementById('mistake-list').style.display = 'none';
+  }
+
+  const pct = questions.length > 0 ? Math.round(score / questions.length * 100) : 0;
+  document.getElementById('end-msg').textContent = mode === 'survival'
+    ? `You answered ${sessionLog.length} questions in 60 seconds.`
+    : mode === 'endless'
+    ? `You survived ${sessionLog.length} questions. Can you beat that?`
+    : pct >= 80 ? 'Excellent. You are well prepared.'
+    : pct >= 60 ? 'Good effort. Review the words above.'
+    : 'Keep going. Review the list and try again.';
+
+  sendToBackend({ nickname, mode, score, total: sessionLog.length, highestStreak, mistakes: mistakes.map(m => m.word), timestamp: new Date().toISOString() });
+}
+
+function sendToBackend(data) {
+  if (BACKEND_URL === "YOUR_GOOGLE_APPS_SCRIPT_URL_HERE") return;
+  fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => {});
+}
+
+function playAgain() { clearInterval(timerInterval); startGame(mode); }
+</script>
+</body>
+</html>
