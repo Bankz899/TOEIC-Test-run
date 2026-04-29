@@ -738,7 +738,16 @@ function endGame(reason) {
 
 function sendToBackend(data) {
   if (BACKEND_URL === "YOUR_GOOGLE_APPS_SCRIPT_URL_HERE") return;
-  fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => {});
+  const params = new URLSearchParams({
+    timestamp: data.timestamp,
+    nickname: data.nickname,
+    mode: data.mode,
+    score: data.score,
+    total: data.total,
+    highestStreak: data.highestStreak,
+    mistakes: data.mistakes.join(', ')
+  });
+  new Image().src = BACKEND_URL + '?' + params.toString();
 }
 
 function playAgain() { clearInterval(timerInterval); startGame(mode); }
